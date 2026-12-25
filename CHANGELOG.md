@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+
+- `web_image`: photos from newer iPhones that heic2any can't read now go to a
+  second converter (heic-to), fetched only when one is needed. No converter
+  gets more than 90 seconds, so one odd file can't hold up a batch.
+- `photo_meta`: iPhone photos labelled "heix", "mif1" and the like keep their
+  date and place.
+
 ## 1.0.0
 
 - First release.

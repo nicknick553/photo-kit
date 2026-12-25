@@ -11,7 +11,11 @@
 /// - Capture time is WALL CLOCK with no time zone: it comes back as a plain
 ///   local DateTime. Never call `.toLocal()` on it or store it with a `Z`.
 /// - Garbage dates like "0000:00:00" (or anything outside 1990 to 2100) are
-///   treated as no date.
+///   treated as no date. Saved as they are, some databases refuse them and
+///   the whole upload fails.
+/// - iPhone photos carry different format labels ("heic", "heix", "mif1" and
+///   so on), and the EXIF reader only knows some of them. The others are read
+///   from a relabelled copy; the photo's own bytes are never changed.
 library;
 
 import 'dart:typed_data';
@@ -40,12 +44,22 @@ class PhotoMeta {
 /// [PhotoMeta].
 Future<PhotoMeta> readPhotoMeta(Uint8List bytes) async {
   try {
-    final tags = await readExifFromBytes(bytes);
+    final tags = await readExifFromBytes(_readable(bytes));
     if (tags.isEmpty) return const PhotoMeta();
     return photoMetaFromTags(tags);
   } catch (_) {
     return const PhotoMeta();
   }
+}
+
+/// [bytes] as they are, or a copy labelled "heic" when they are an iPhone
+/// photo with a label the EXIF reader doesn't know.
+Uint8List _readable(Uint8List bytes) {
+  if (bytes.length < 12) return bytes;
+  if (String.fromCharCodes(bytes, 4, 8) != 'ftyp') return bytes;
+  const others = {'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1'};
+  if (!others.contains(String.fromCharCodes(bytes, 8, 12))) return bytes;
+  return Uint8List.fromList(bytes)..setRange(8, 12, 'heic'.codeUnits);
 }
 
 /// Same as [readPhotoMeta] for tags already parsed by `readExifFromBytes`.

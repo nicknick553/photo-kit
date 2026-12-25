@@ -1,7 +1,7 @@
 name: photo_kit
 description: "Photo handling for Flutter apps: EXIF info, browser HEIC conversion and downscaling, safe grid thumbnails, upload helpers."
 publish_to: 'none'
-version: 1.0.0
+version: 1.1.0
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -22,3 +22,5 @@ dev_dependencies:
 flutter:
   assets:
     - assets/heic2any.min.js
+    - assets/heic-to.js
+    - assets/heic-to.LICENSE.txt

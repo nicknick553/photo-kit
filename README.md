@@ -53,3 +53,7 @@ until that app is updated on its own.
 
 `assets/heic2any.min.js` is the heic2any library (https://github.com/alexcorvi/heic2any),
 MIT licensed, bundled unchanged.
+
+`assets/heic-to.js` is the browser build of heic-to 1.6.7
+(https://github.com/hoppergee/heic-to), LGPL-3.0, bundled unchanged and loaded
+as its own file. Its license is in `assets/heic-to.LICENSE.txt`.

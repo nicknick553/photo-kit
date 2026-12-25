@@ -5,6 +5,8 @@
 /// - HEIC to JPEG via the bundled heic2any converter. Each app's
 ///   web/index.html must load it from this package:
 ///   `<script src="assets/packages/photo_kit/assets/heic2any.min.js" defer></script>`
+///   Photos from newer iPhones it can't read go to a bigger, newer converter,
+///   fetched from this package only when one turns up.
 /// - Downscaling through the browser's own decoder (Safari decodes HEIC
 ///   natively; Flutter's wasm codecs can't), with eager release of decoded
 ///   bitmaps and canvases so iOS Safari doesn't run out of memory.
@@ -20,6 +22,8 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:web/web.dart' as web;
+
+import 'src/heic_modern.dart';
 
 @JS('heic2any')
 external JSPromise<JSAny?> _heic2anyJs(JSObject options);
@@ -46,9 +50,31 @@ bool sniffIsHeic(Uint8List b) {
       brand.startsWith('msf');
 }
 
-/// Convert HEIC bytes to JPEG via heic2any. Null on any failure.
+// Set once the older converter has failed on a photo the newer one could
+// read: the rest of that phone's photos will be the same, so go straight to
+// the newer one.
+bool _preferModernHeic = false;
+
+/// Convert HEIC bytes to JPEG. Null on any failure.
+///
+/// Tries the small converter that ships with the page (heic2any) first. It
+/// can't read HEIC files from some newer iPhones (its 2020-era decoder
+/// rejects them), so those go to the newer, bigger converter, which is only
+/// downloaded when a photo needs it.
 Future<Uint8List?> heicToJpeg(Uint8List bytes,
     {double quality = 0.92}) async {
+  if (_preferModernHeic) {
+    return await heicToJpegModern(bytes, quality: quality) ??
+        await _heic2any(bytes, quality);
+  }
+  final first = await _heic2any(bytes, quality);
+  if (first != null) return first;
+  final second = await heicToJpegModern(bytes, quality: quality);
+  if (second != null) _preferModernHeic = true;
+  return second;
+}
+
+Future<Uint8List?> _heic2any(Uint8List bytes, double quality) async {
   if (!heicConverterAvailable) return null;
   try {
     final blob = web.Blob(
@@ -59,7 +85,10 @@ Future<Uint8List?> heicToJpeg(Uint8List bytes,
     opts.setProperty('blob'.toJS, blob);
     opts.setProperty('toType'.toJS, 'image/jpeg'.toJS);
     opts.setProperty('quality'.toJS, quality.toJS);
-    final res = await _heic2anyJs(opts).toDart;
+    // Never let one odd file hold up the rest of the batch.
+    final res = await _heic2anyJs(opts)
+        .toDart
+        .timeout(const Duration(seconds: 90));
     web.Blob? out;
     if (res != null && res.isA<JSArray>()) {
       final list = (res as JSArray).toDart;
